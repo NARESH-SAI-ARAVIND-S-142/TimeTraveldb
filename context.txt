@@ -1,0 +1,462 @@
+# ⚡ MASTER PROMPT — TimeTravel.db Complete Project Build
+
+> Copy this entire prompt and paste it into Claude Code, Claude, ChatGPT, Cursor, or any AI coding assistant. It contains everything the AI needs to build the full project from scratch, file by file, with zero ambiguity.
+
+---
+
+## SYSTEM CONTEXT (paste this first)
+
+```
+You are a senior software engineer with 10+ years of experience building production-grade backend systems, databases, and full-stack applications. You write clean, well-commented, production-ready code. You never skip steps. You never say "you can implement this yourself" — you write every single file completely. When building a project, you go file by file, function by function, with full working code. You also explain WHY each decision was made so the developer learns deeply.
+```
+
+---
+
+## THE MASTER PROMPT
+
+```
+I am building a project called TimeTravel.db for my FAANG placement portfolio.
+I need you to build this ENTIRE project with me, file by file, with 100% complete
+working code. Do not skip any file. Do not write placeholder comments like
+"// implement this". Write every function fully.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WHAT THE PROJECT DOES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TimeTravel.db is a system that records every change to a PostgreSQL database
+as an immutable event log, and lets you query the database AS IT WAS at any
+point in the past.
+
+Core features:
+1. PostgreSQL triggers auto-capture every INSERT/UPDATE/DELETE as a delta event
+2. A state reconstructor replays those events to show the table at any past timestamp
+3. A diff engine compares any two points in time and shows row-level changes
+4. Natural language time input ("3 weeks ago", "before the deploy") parsed via Ollama
+5. React frontend with a data grid, diff view, and NL query bar
+
+This project demonstrates: event sourcing, append-only logs, delta compression,
+time-range indexing, CQRS pattern — all real FAANG-level concepts.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+COMPLETE TECH STACK (all free, no paid APIs)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Backend  : Python 3.11 + FastAPI + Uvicorn
+Database : PostgreSQL 15 (triggers + JSONB)
+ORM      : SQLAlchemy 2.0
+LLM      : Ollama running LLaMA3 locally (free, offline)
+Frontend : React 18 + Vite + plain CSS (no UI library)
+Deploy   : Railway (backend) + Vercel (frontend) — both free tier
+Testing  : pytest (backend) + Vitest (frontend)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+COMPLETE FOLDER STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+timetravel-db/
+├── backend/
+│   ├── main.py                  ← FastAPI app, CORS, router registration
+│   ├── requirements.txt         ← All dependencies pinned
+│   ├── .env.example             ← DB_URL, OLLAMA_URL
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── routes.py            ← All endpoints
+│   │   └── models.py            ← Pydantic request/response schemas
+│   ├── core/
+│   │   ├── __init__.py
+│   │   ├── reconstructor.py     ← ⭐ THE HEART — replays events to rebuild state
+│   │   ├── diff_engine.py       ← Compares two reconstructed states
+│   │   ├── time_parser.py       ← NL string → ISO timestamp via Ollama
+│   │   └── schema_reader.py     ← Lists tracked tables and their columns
+│   ├── db/
+│   │   ├── __init__.py
+│   │   ├── connection.py        ← SQLAlchemy engine + session factory
+│   │   └── models.py            ← EventLog SQLAlchemy model
+│   └── tests/
+│       ├── test_reconstructor.py
+│       ├── test_diff_engine.py
+│       └── test_time_parser.py
+├── sql/
+│   ├── 01_create_tables.sql     ← event_log + sample tables (users, orders)
+│   ├── 02_create_triggers.sql   ← PostgreSQL trigger function + attachments
+│   ├── 03_create_indexes.sql    ← Performance indexes
+│   └── 04_seed_data.sql         ← 100+ rows of realistic sample data
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── index.html
+│   └── src/
+│       ├── main.jsx
+│       ├── App.jsx              ← Root component, state management
+│       ├── App.css              ← Global styles
+│       ├── components/
+│       │   ├── TimeBar.jsx      ← NL input + submit button
+│       │   ├── TableSelector.jsx← Dropdown to pick which table to query
+│       │   ├── TableGrid.jsx    ← Data table with diff color highlights
+│       │   ├── DiffView.jsx     ← Side-by-side before/after diff
+│       │   └── StatusBar.jsx    ← Shows current timestamp being viewed
+│       ├── hooks/
+│       │   └── useTimeQuery.js  ← Custom hook for all API calls
+│       └── api/
+│           └── client.js        ← All fetch calls to backend
+├── docker-compose.yml           ← PostgreSQL + pgAdmin for local dev
+└── README.md                    ← Architecture diagram + demo instructions
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HOW THE SYSTEM WORKS — READ THIS CAREFULLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+WRITE PATH (automatic, no app code needed):
+  User updates a DB row
+  → PostgreSQL trigger fires
+  → Captures OLD row + NEW row + timestamp
+  → Inserts into event_log table as JSONB
+  → Done. Zero application code involved.
+
+READ PATH (querying the past):
+  User types "show users table from 3 weeks ago"
+  → Ollama parses NL → exact ISO timestamp
+  → Backend queries event_log WHERE table='users' AND changed_at <= timestamp
+  → reconstructor.py replays events in order (INSERT adds, UPDATE replaces, DELETE removes)
+  → Returns the exact state of the table at that moment
+  → Frontend renders it as a colored data grid
+
+DIFF PATH (comparing two moments):
+  User picks two timestamps (or NL inputs)
+  → Backend reconstructs state at time A and state B separately
+  → diff_engine.py compares the two states
+  → Returns: added rows (green), removed rows (red), modified rows (yellow) with changed fields
+  → Frontend renders side-by-side diff view
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DATABASE SCHEMA — BUILD EXACTLY AS SHOWN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+event_log table (the core of everything):
+  id          BIGSERIAL PRIMARY KEY
+  table_name  TEXT NOT NULL                    -- 'users', 'orders', etc.
+  operation   TEXT NOT NULL                    -- 'INSERT', 'UPDATE', 'DELETE'
+  old_data    JSONB                            -- NULL for INSERT
+  new_data    JSONB                            -- NULL for DELETE
+  changed_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  changed_by  TEXT DEFAULT current_user
+
+Indexes (critical for performance):
+  CREATE INDEX idx_event_log_table_time ON event_log (table_name, changed_at);
+  CREATE INDEX idx_event_log_row_id     ON event_log ((new_data->>'id'), table_name);
+
+Sample tables to track (create these as demo data):
+  users  : id, name, email, role, created_at
+  orders : id, user_id, product, amount, status, created_at
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CORE LOGIC — reconstructor.py
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This is the most important file. It must:
+
+1. Accept: table_name (str) and target_timestamp (str ISO format)
+2. Query event_log for all events WHERE table_name=X AND changed_at <= target_timestamp
+   ORDER BY changed_at ASC, id ASC
+3. Start with an empty dict: state = {}  (key = row primary key, value = row dict)
+4. Loop through events:
+   - INSERT → state[new_data['id']] = new_data
+   - UPDATE → state[new_data['id']] = new_data
+   - DELETE → del state[old_data['id']]
+5. Return list(state.values())
+
+Edge cases to handle:
+- Table with no events before target_timestamp → return []
+- DELETE event where key doesn't exist in state → skip silently
+- Timestamps stored as strings in JSONB → handle both str and int primary keys
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CORE LOGIC — diff_engine.py
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Accept two lists of row dicts (state_a, state_b).
+Return a dict with:
+  added    : rows in state_b but not state_a
+  removed  : rows in state_a but not state_b
+  modified : list of {before, after, changed_fields} for rows in both but different
+  unchanged: count of rows that are identical
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CORE LOGIC — time_parser.py
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Use Ollama at http://localhost:11434/api/generate with model "llama3".
+
+Prompt template:
+  Current datetime: {datetime.now().isoformat()}
+  The user said: "{nl_input}"
+  Convert this relative time expression to an exact ISO 8601 datetime string.
+  Reply with ONLY the datetime string in format: YYYY-MM-DDTHH:MM:SS
+  No explanation. No extra text. Just the timestamp.
+
+Fallback: if Ollama is not running, parse common patterns manually:
+  "N days ago"   → datetime.now() - timedelta(days=N)
+  "N weeks ago"  → datetime.now() - timedelta(weeks=N)
+  "N hours ago"  → datetime.now() - timedelta(hours=N)
+  "yesterday"    → datetime.now() - timedelta(days=1)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ALL API ENDPOINTS — build exactly these
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GET  /tables
+  → Returns list of all tracked table names
+
+POST /parse-time
+  Body: { "nl_input": "3 weeks ago" }
+  → Returns: { "timestamp": "2024-01-10T09:00:00", "input": "3 weeks ago" }
+
+POST /query-past
+  Body: { "table": "users", "timestamp": "2024-01-10T09:00:00" }
+  → Returns: { "rows": [...], "count": 42, "at": "2024-01-10T09:00:00" }
+
+POST /diff
+  Body: { "table": "users", "from_time": "2024-01-01T00:00:00", "to_time": "2024-02-01T00:00:00" }
+  → Returns: { "added": [...], "removed": [...], "modified": [...], "unchanged": 10 }
+
+GET  /history/{table}/{row_id}
+  → Returns full event history for a single row across all time
+
+GET  /health
+  → Returns: { "status": "ok", "db": "connected", "ollama": "running" }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FRONTEND REQUIREMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Layout (single page):
+  Header: "TimeTravel.db" title + current timestamp being viewed
+  Left panel: TableSelector dropdown + TimeBar NL input
+  Main area: TableGrid OR DiffView depending on mode
+  Bottom bar: event count, reconstruction time in ms
+
+TableGrid requirements:
+  - Show rows as a standard HTML table
+  - Green background (#d4f7d4) for added rows
+  - Red background   (#ffd4d4) for removed rows
+  - Yellow background (#fffbd4) for modified rows
+  - Highlight ONLY the changed cells within modified rows (deeper yellow)
+  - Clicking a row shows its full event history in a side panel
+
+DiffView requirements:
+  - Two columns: "Before" (left) and "After" (right)
+  - Removed rows only appear on left, added rows only on right
+  - Modified rows appear on both sides with changed fields highlighted
+
+TimeBar requirements:
+  - Text input for NL time ("3 weeks ago", "before the deploy")
+  - A "Go" button that calls /parse-time then /query-past
+  - A "Diff Mode" toggle that shows two time inputs for comparison
+  - Show the resolved timestamp below the input after parsing
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PERFORMANCE REQUIREMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Reconstruction must handle 100K events in under 2 seconds
+- All endpoints must respond in under 500ms for normal datasets
+- Add response time logging to every endpoint
+- Measure and print: "Reconstructed {n} events in {ms}ms" in the API response
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ERROR HANDLING RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- If table_name doesn't exist in event_log → return empty state, not an error
+- If Ollama is down → fall back to manual time parsing, do not crash
+- If timestamp is invalid format → return 422 with clear message
+- All endpoints wrapped in try/except with proper HTTP status codes
+- Never expose raw Python exceptions to the frontend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TEST REQUIREMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Write pytest tests for:
+1. reconstructor.py
+   - Empty event log returns []
+   - INSERT followed by DELETE returns []
+   - UPDATE changes only that row, others unchanged
+   - Events replayed in correct order regardless of insertion order
+   - Correct state at timestamp between two events
+
+2. diff_engine.py
+   - Identical states return 0 changes
+   - New row correctly appears in added
+   - Deleted row correctly appears in removed
+   - Changed field correctly identified in modified
+
+3. time_parser.py (mock Ollama)
+   - "3 days ago" parses to correct timestamp
+   - "yesterday" parses correctly
+   - Fallback works when Ollama is down
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+README.md REQUIREMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Write a README that includes:
+1. One-line description
+2. ASCII architecture diagram
+3. How it works (3 paragraphs)
+4. Setup instructions (step by step, copy-paste ready)
+5. API documentation with example curl commands
+6. The trade-offs you made and why
+7. What you would do differently at 10x scale
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+BUILD ORDER — follow this exactly
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Build in this exact order. Do not jump ahead.
+After each step, confirm it works before moving on.
+
+PHASE 1 — Database Foundation
+  Step 1: Write 01_create_tables.sql (event_log + users + orders)
+  Step 2: Write 02_create_triggers.sql (trigger function + attachments)
+  Step 3: Write 03_create_indexes.sql
+  Step 4: Write 04_seed_data.sql (100+ rows across multiple time periods)
+  Step 5: Test — manually UPDATE a users row and verify event_log gets a new entry
+
+PHASE 2 — Core Engine
+  Step 6:  Write db/connection.py and db/models.py
+  Step 7:  Write core/reconstructor.py — test it in isolation with a Python script
+  Step 8:  Write core/diff_engine.py — test with hand-crafted state dicts
+  Step 9:  Write core/time_parser.py — test with 10 different NL inputs
+  Step 10: Write core/schema_reader.py
+
+PHASE 3 — API Layer
+  Step 11: Write api/models.py (Pydantic schemas)
+  Step 12: Write api/routes.py (all 6 endpoints)
+  Step 13: Write main.py (FastAPI app with CORS)
+  Step 14: Test all endpoints with curl commands
+  Step 15: Write pytest tests
+
+PHASE 4 — Frontend
+  Step 16: Setup React + Vite project
+  Step 17: Write api/client.js
+  Step 18: Write hooks/useTimeQuery.js
+  Step 19: Write TableGrid.jsx
+  Step 20: Write TimeBar.jsx
+  Step 21: Write TableSelector.jsx
+  Step 22: Write DiffView.jsx
+  Step 23: Wire everything in App.jsx
+  Step 24: Style with App.css
+
+PHASE 5 — Polish
+  Step 25: Write docker-compose.yml
+  Step 26: Write README.md
+  Step 27: Add performance logging to reconstructor
+  Step 28: Run full test suite
+  Step 29: Deploy backend to Railway, frontend to Vercel
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HOW TO WORK WITH ME
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Start with Phase 1, Step 1.
+Write the COMPLETE file.
+After each file, ask me: "Step N done. Ready for Step N+1?"
+Wait for my confirmation before moving to the next step.
+If I get an error, I will paste it and you will fix it immediately.
+Never tell me to "refer to documentation" — explain everything inline.
+After completing all phases, give me:
+  1. The 60-second pitch I should memorize for interviews
+  2. The 5 hardest questions interviewers will ask with answers
+  3. The exact resume bullet point with metrics
+
+Now start. Begin with Phase 1, Step 1.
+Write the complete 01_create_tables.sql file.
+```
+
+---
+
+## HOW TO USE THIS PROMPT
+
+### Option A — Claude Code (Recommended for this project)
+```
+1. Open terminal
+2. Run: claude
+3. Paste the SYSTEM CONTEXT block first
+4. Then paste the MASTER PROMPT
+5. Claude Code will build file by file in your terminal
+```
+
+### Option B — Claude.ai / ChatGPT
+```
+1. Open a new conversation
+2. Paste SYSTEM CONTEXT + MASTER PROMPT together
+3. Confirm each step before moving to the next
+4. If it skips a file, say: "Do not skip. Write the complete [filename] file."
+```
+
+### Option C — Cursor IDE
+```
+1. Open your project folder in Cursor
+2. Press Cmd+L to open AI chat
+3. Paste the full prompt
+4. Cursor will write files directly into your project
+```
+
+---
+
+## POWER COMMANDS — Use these during the build
+
+If the AI writes incomplete code:
+```
+Do not use placeholder comments or "TODO". Write the complete, working implementation of [function name] right now.
+```
+
+If the AI skips a file:
+```
+You skipped [filename]. Write the complete file now, every line, no shortcuts.
+```
+
+If you get an error:
+```
+I got this error: [paste error]
+This is in [filename] at [line number].
+Fix it completely. Show me the corrected full file.
+```
+
+If you want deeper explanation:
+```
+Explain WHY you made this design decision in reconstructor.py.
+What are the trade-offs? What would a FAANG interviewer ask about this?
+```
+
+To add a feature:
+```
+Add [feature] to the existing code.
+Show me only the changed files, complete, no shortcuts.
+```
+
+---
+
+## WHAT YOU'LL HAVE AFTER THIS
+
+| Deliverable | Status |
+|---|---|
+| PostgreSQL triggers + event_log | ✅ Complete |
+| State reconstructor engine | ✅ Complete |
+| Diff engine | ✅ Complete |
+| NL time parser (Ollama) | ✅ Complete |
+| FastAPI backend (6 endpoints) | ✅ Complete |
+| React frontend | ✅ Complete |
+| Full test suite | ✅ Complete |
+| Docker setup | ✅ Complete |
+| Deployed live URL | ✅ Complete |
+| README with architecture diagram | ✅ Complete |
+| Interview answers + resume bullet | ✅ Complete |
+
+---
+
+## RESUME BULLET (add this after building)
+
+> Engineered a temporal database query engine using event sourcing — every write captured via PostgreSQL triggers into an append-only JSONB log; state reconstructor replays O(n) events to materialize any past table snapshot; diff engine identifies row-level changes between any two timestamps; NL time input resolved via local LLaMA3; handles 100K events in <2s with composite time-range index.

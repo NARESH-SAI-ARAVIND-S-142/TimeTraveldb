@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # ────────────────────────────────────────────────────────────
+  # POSTGRESQL — Core Event Database
+  # ────────────────────────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: timetraveldb_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: timetraveldb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Auto-run table creation, triggers, indexing, and seeding on startup
+      # SQL files are executed in alphabetical order:
+      - ./sql/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql
+      - ./sql/02_create_triggers.sql:/docker-entrypoint-initdb.d/02_create_triggers.sql
+      - ./sql/03_create_indexes.sql:/docker-entrypoint-initdb.d/03_create_indexes.sql
+      - ./sql/04_seed_data.sql:/docker-entrypoint-initdb.d/04_seed_data.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d timetraveldb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ────────────────────────────────────────────────────────────
+  # PGADMIN — Database GUI Management Tool
+  # Access at http://localhost:5050
+  # ────────────────────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: timetraveldb_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@timetravel.db
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    driver: local
